@@ -1,0 +1,528 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function roomDoc(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function roomExists(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function isRoomMember(roomId) {
+      return roomExists(roomId) && request.auth.uid in roomDoc(roomId).memberUids;
+    }
+
+    function isRoomHost(roomId) {
+      return roomExists(roomId) && roomDoc(roomId).hostId == request.auth.uid;
+    }
+
+    function callerSecretRole(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)/secrets/$(request.auth.uid)).data.role;
+    }
+
+    function isCallerImpostor(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/secrets/$(request.auth.uid)) &&
+             callerSecretRole(roomId) == 'IMPOSTOR';
+    }
+
+    function isCallerAlive(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid)).data.alive == true;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'username', 'level', 'xp', 'colorId', 'hatId', 'skinId',
+               'petId', 'accessoryId', 'nameplateId', 'gamesPlayed', 'crewmateWins',
+               'impostorWins', 'tasksCompleted', 'eliminations', 'meetingsCalled',
+               'votesReceived', 'playtimeSeconds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'username', 'level', 'xp', 'colorId', 'hatId', 'skinId',
+               'petId', 'accessoryId', 'nameplateId', 'gamesPlayed', 'crewmateWins',
+               'impostorWins', 'tasksCompleted', 'eliminations', 'meetingsCalled',
+               'votesReceived', 'playtimeSeconds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId == userId &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.xp is int && data.xp >= 0 &&
+             data.colorId is string && data.colorId.size() >= 1 && data.colorId.size() <= 32 &&
+             data.hatId is string && data.hatId.size() >= 1 && data.hatId.size() <= 32 &&
+             data.skinId is string && data.skinId.size() >= 1 && data.skinId.size() <= 32 &&
+             data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 32 &&
+             data.accessoryId is string && data.accessoryId.size() >= 1 && data.accessoryId.size() <= 32 &&
+             data.nameplateId is string && data.nameplateId.size() >= 1 && data.nameplateId.size() <= 32 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 &&
+             data.crewmateWins is int && data.crewmateWins >= 0 &&
+             data.impostorWins is int && data.impostorWins >= 0 &&
+             data.tasksCompleted is int && data.tasksCompleted >= 0 &&
+             data.eliminations is int && data.eliminations >= 0 &&
+             data.meetingsCalled is int && data.meetingsCalled >= 0 &&
+             data.votesReceived is int && data.votesReceived >= 0 &&
+             data.playtimeSeconds is int && data.playtimeSeconds >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+               'roomCode', 'hostId', 'hostName', 'publicRoom', 'status', 'memberUids',
+               'mapId', 'impostorCount', 'maxPlayers', 'playerSpeed', 'crewmateVision',
+               'impostorVision', 'killCooldownSeconds', 'emergencyMeetingsLimit',
+               'discussionSeconds', 'votingSeconds', 'tasksPerPlayer', 'anonymousVoting',
+               'confirmEjects', 'visualTasks', 'totalTasksRequired', 'totalTasksCompleted',
+               'activeSabotage', 'sabotageDeadlineMs', 'sabotageRepairStage', 'closedDoors',
+               'meetingCallerId', 'meetingReason', 'meetingBodyColor', 'meetingDeadlineMs',
+               'meetingStage', 'ejectionMessage', 'winnerTeam', 'winReason',
+               'revealedImpostorNames', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'roomCode', 'hostId', 'hostName', 'publicRoom', 'status', 'memberUids',
+               'mapId', 'impostorCount', 'maxPlayers', 'playerSpeed', 'crewmateVision',
+               'impostorVision', 'killCooldownSeconds', 'emergencyMeetingsLimit',
+               'discussionSeconds', 'votingSeconds', 'tasksPerPlayer', 'anonymousVoting',
+               'confirmEjects', 'visualTasks', 'totalTasksRequired', 'totalTasksCompleted',
+               'activeSabotage', 'sabotageDeadlineMs', 'sabotageRepairStage', 'closedDoors',
+               'meetingCallerId', 'meetingReason', 'meetingBodyColor', 'meetingDeadlineMs',
+               'meetingStage', 'ejectionMessage', 'winnerTeam', 'winReason',
+               'revealedImpostorNames', 'createdAt', 'updatedAt'
+             ]) &&
+             data.roomCode is string && data.roomCode == roomId && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24 &&
+             data.publicRoom is bool &&
+             data.status in ['LOBBY', 'ROLE_REVEAL', 'PLAYING', 'MEETING', 'VOTING_RESULTS', 'ENDED'] &&
+             isStringList(data.memberUids, 15) &&
+             data.mapId in ['SKELD', 'MIRA_HQ', 'POLUS', 'AIRSHIP', 'FUNGLE'] &&
+             data.impostorCount is int && data.impostorCount >= 1 && data.impostorCount <= 3 &&
+             data.maxPlayers is int && data.maxPlayers >= 4 && data.maxPlayers <= 15 &&
+             data.playerSpeed is number && data.playerSpeed >= 0.5 && data.playerSpeed <= 2.5 &&
+             data.crewmateVision is number && data.crewmateVision >= 0.25 && data.crewmateVision <= 3.0 &&
+             data.impostorVision is number && data.impostorVision >= 0.5 && data.impostorVision <= 3.0 &&
+             data.killCooldownSeconds is int && data.killCooldownSeconds >= 10 && data.killCooldownSeconds <= 60 &&
+             data.emergencyMeetingsLimit is int && data.emergencyMeetingsLimit >= 0 && data.emergencyMeetingsLimit <= 9 &&
+             data.discussionSeconds is int && data.discussionSeconds >= 10 && data.discussionSeconds <= 180 &&
+             data.votingSeconds is int && data.votingSeconds >= 15 && data.votingSeconds <= 180 &&
+             data.tasksPerPlayer is int && data.tasksPerPlayer >= 1 && data.tasksPerPlayer <= 10 &&
+             data.anonymousVoting is bool &&
+             data.confirmEjects is bool &&
+             data.visualTasks is bool &&
+             data.totalTasksRequired is int && data.totalTasksRequired >= 0 &&
+             data.totalTasksCompleted is int && data.totalTasksCompleted >= 0 &&
+             data.activeSabotage in ['NONE', 'LIGHTS', 'REACTOR', 'OXYGEN', 'COMMS'] &&
+             data.sabotageDeadlineMs is int && data.sabotageDeadlineMs >= 0 &&
+             data.sabotageRepairStage is int && data.sabotageRepairStage >= 0 && data.sabotageRepairStage <= 15 &&
+             isStringList(data.closedDoors, 10) &&
+             data.meetingCallerId is string && data.meetingCallerId.size() <= 128 &&
+             data.meetingReason is string && data.meetingReason.size() <= 32 &&
+             data.meetingBodyColor is string && data.meetingBodyColor.size() <= 32 &&
+             data.meetingDeadlineMs is int && data.meetingDeadlineMs >= 0 &&
+             data.meetingStage in ['NONE', 'DISCUSSION', 'VOTING', 'RESULTS'] &&
+             data.ejectionMessage is string && data.ejectionMessage.size() <= 160 &&
+             data.winnerTeam in ['NONE', 'CREWMATES', 'IMPOSTORS'] &&
+             data.winReason is string && data.winReason.size() <= 160 &&
+             isStringList(data.revealedImpostorNames, 5) &&
+             (data.status == 'ENDED' || data.revealedImpostorNames.size() == 0) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomPlayer(data, roomId, playerUid) {
+      return data.keys().hasAll([
+               'uid', 'roomId', 'name', 'colorId', 'hatId', 'skinId', 'petId',
+               'accessoryId', 'nameplateId', 'posX', 'posY', 'facingRight', 'moving',
+               'alive', 'inVent', 'tasksCompletedCount', 'tasksTotalCount',
+               'emergencyMeetingsUsed', 'votedFor', 'connected', 'lastKillAtMs',
+               'memberUids', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'roomId', 'name', 'colorId', 'hatId', 'skinId', 'petId',
+               'accessoryId', 'nameplateId', 'posX', 'posY', 'facingRight', 'moving',
+               'alive', 'inVent', 'tasksCompletedCount', 'tasksTotalCount',
+               'emergencyMeetingsUsed', 'votedFor', 'connected', 'lastKillAtMs',
+               'memberUids', 'updatedAt'
+             ]) &&
+             data.uid == playerUid &&
+             data.roomId == roomId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 24 &&
+             data.colorId is string && data.colorId.size() >= 1 && data.colorId.size() <= 32 &&
+             data.hatId is string && data.hatId.size() >= 1 && data.hatId.size() <= 32 &&
+             data.skinId is string && data.skinId.size() >= 1 && data.skinId.size() <= 32 &&
+             data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 32 &&
+             data.accessoryId is string && data.accessoryId.size() >= 1 && data.accessoryId.size() <= 32 &&
+             data.nameplateId is string && data.nameplateId.size() >= 1 && data.nameplateId.size() <= 32 &&
+             data.posX is number && data.posX >= 0 && data.posX <= 3000 &&
+             data.posY is number && data.posY >= 0 && data.posY <= 3000 &&
+             data.facingRight is bool &&
+             data.moving is bool &&
+             data.alive is bool &&
+             data.inVent is bool &&
+             data.tasksCompletedCount is int && data.tasksCompletedCount >= 0 && data.tasksCompletedCount <= 20 &&
+             data.tasksTotalCount is int && data.tasksTotalCount >= 0 && data.tasksTotalCount <= 20 &&
+             data.emergencyMeetingsUsed is int && data.emergencyMeetingsUsed >= 0 && data.emergencyMeetingsUsed <= 20 &&
+             data.votedFor is string && data.votedFor.size() <= 128 &&
+             data.connected is bool &&
+             data.lastKillAtMs is int && data.lastKillAtMs >= 0 &&
+             isStringList(data.memberUids, 15) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSecretRole(data, roomId, targetUid) {
+      return data.keys().hasAll(['uid', 'roomId', 'role', 'impostorUids', 'assignedTaskIds', 'completedTaskIds', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'roomId', 'role', 'impostorUids', 'assignedTaskIds', 'completedTaskIds', 'updatedAt']) &&
+             data.uid == targetUid &&
+             data.roomId == roomId &&
+             data.role in ['CREWMATE', 'IMPOSTOR'] &&
+             isStringList(data.impostorUids, 3) &&
+             (data.role == 'IMPOSTOR' || data.impostorUids.size() == 0) &&
+             isStringList(data.assignedTaskIds, 10) &&
+             isStringList(data.completedTaskIds, 10) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBodyReport(data, roomId) {
+      return data.keys().hasAll(['roomId', 'victimUid', 'victimName', 'colorId', 'posX', 'posY', 'reported', 'memberUids', 'createdAt']) &&
+             data.keys().hasOnly(['roomId', 'victimUid', 'victimName', 'colorId', 'posX', 'posY', 'reported', 'memberUids', 'createdAt']) &&
+             data.roomId == roomId &&
+             data.victimUid is string && data.victimUid.size() >= 1 && data.victimUid.size() <= 128 &&
+             data.victimName is string && data.victimName.size() >= 1 && data.victimName.size() <= 24 &&
+             data.colorId is string && data.colorId.size() >= 1 && data.colorId.size() <= 32 &&
+             data.posX is number && data.posX >= 0 && data.posX <= 3000 &&
+             data.posY is number && data.posY >= 0 && data.posY <= 3000 &&
+             data.reported is bool &&
+             isStringList(data.memberUids, 15) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidChatMessage(data, roomId) {
+      return data.keys().hasAll(['roomId', 'senderUid', 'senderName', 'senderColorId', 'text', 'channel', 'quickChat', 'memberUids', 'createdAt']) &&
+             data.keys().hasOnly(['roomId', 'senderUid', 'senderName', 'senderColorId', 'text', 'channel', 'quickChat', 'memberUids', 'createdAt']) &&
+             data.roomId == roomId &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24 &&
+             data.senderColorId is string && data.senderColorId.size() >= 1 && data.senderColorId.size() <= 32 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 250 &&
+             data.channel in ['LOBBY', 'MEETING', 'GHOST'] &&
+             data.quickChat is bool &&
+             isStringList(data.memberUids, 15) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. USER PROFILES ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'level', 'xp', 'colorId', 'hatId', 'skinId',
+                         'petId', 'accessoryId', 'nameplateId', 'gamesPlayed',
+                         'crewmateWins', 'impostorWins', 'tasksCompleted',
+                         'eliminations', 'meetingsCalled', 'votesReceived',
+                         'playtimeSeconds', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function canUpdateRoom(roomId) {
+      let prev = resource.data;
+      let next = request.resource.data;
+      let uid = request.auth.uid;
+      let changed = next.diff(prev).affectedKeys();
+      let isMember = uid in prev.memberUids;
+      return next.roomCode == prev.roomCode &&
+             next.createdAt == prev.createdAt &&
+             (
+               // Action 1: Join lobby
+               (
+                 prev.status == 'LOBBY' &&
+                 next.status == 'LOBBY' &&
+                 !isMember &&
+                 uid in next.memberUids &&
+                 next.memberUids.size() <= prev.maxPlayers &&
+                 changed.hasOnly(['memberUids', 'updatedAt'])
+               ) ||
+               // Action 2: Leave room & optional host transfer
+               (
+                 isMember &&
+                 !(uid in next.memberUids) &&
+                 (prev.hostId != uid || next.hostId != uid) &&
+                 changed.hasOnly(['memberUids', 'hostId', 'hostName', 'updatedAt'])
+               ) ||
+               // Action 3: Host updates settings, starts match, advances phases, or resets ENDED -> LOBBY
+               (
+                 prev.hostId == uid &&
+                 isMember &&
+                 (prev.status != 'ENDED' || next.status == 'LOBBY') &&
+                 changed.hasOnly([
+                   'publicRoom', 'status', 'mapId', 'impostorCount', 'maxPlayers',
+                   'playerSpeed', 'crewmateVision', 'impostorVision', 'killCooldownSeconds',
+                   'emergencyMeetingsLimit', 'discussionSeconds', 'votingSeconds',
+                   'tasksPerPlayer', 'anonymousVoting', 'confirmEjects', 'visualTasks',
+                   'totalTasksRequired', 'totalTasksCompleted', 'activeSabotage',
+                   'sabotageDeadlineMs', 'sabotageRepairStage', 'closedDoors',
+                   'meetingCallerId', 'meetingReason', 'meetingBodyColor',
+                   'meetingDeadlineMs', 'meetingStage', 'ejectionMessage',
+                   'winnerTeam', 'winReason', 'revealedImpostorNames', 'updatedAt'
+                 ])
+               ) ||
+               // Actions 4-7: Member updates during PLAYING
+               (
+                 prev.status == 'PLAYING' &&
+                 isMember &&
+                 (
+                   // Action 5: Update task completion counter (living or ghost crewmate)
+                   changed.hasOnly(['totalTasksCompleted', 'updatedAt']) ||
+                   (
+                     isCallerAlive(roomId) &&
+                     (
+                       // Action 4: Trigger meeting / body report
+                       (
+                         next.status == 'MEETING' &&
+                         changed.hasOnly([
+                           'status', 'meetingCallerId', 'meetingReason', 'meetingBodyColor',
+                           'meetingDeadlineMs', 'meetingStage', 'ejectionMessage', 'activeSabotage',
+                           'sabotageDeadlineMs', 'sabotageRepairStage', 'closedDoors', 'updatedAt'
+                         ])
+                       ) ||
+                       // Action 7: Repair sabotage (must clear sabotage or advance repair stage)
+                       (
+                         (next.activeSabotage == 'NONE' || next.sabotageRepairStage > prev.sabotageRepairStage) &&
+                         changed.hasOnly(['activeSabotage', 'sabotageDeadlineMs', 'sabotageRepairStage', 'updatedAt'])
+                       ) ||
+                       // Action 6: Impostor triggers sabotage or locks doors
+                       (
+                         isCallerImpostor(roomId) &&
+                         changed.hasOnly([
+                           'activeSabotage', 'sabotageDeadlineMs', 'sabotageRepairStage',
+                           'closedDoors', 'updatedAt'
+                         ])
+                       )
+                     )
+                   )
+                 )
+               )
+             );
+    }
+
+    // --- 2. GAME ROOMS ---
+    match /rooms/{roomId} {
+      // Allow get for joining by room code; list is strictly scoped to public rooms or rooms user belongs to
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (existing().publicRoom == true || request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'LOBBY' &&
+                       isValidRoom(incoming(), roomId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       canUpdateRoom(roomId) &&
+                       isValidRoom(incoming(), roomId);
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // --- 2A. ROOM PLAYERS (PUBLIC STATE, NO SECRET ROLES) ---
+      match /players/{playerUid} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerUid) && isRoomMember(roomId);
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         request.auth.uid == playerUid &&
+                         isRoomMember(roomId) &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidRoomPlayer(incoming(), roomId, playerUid);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         isRoomMember(roomId) &&
+                         incoming().uid == existing().uid &&
+                         incoming().roomId == existing().roomId &&
+                         isValidRoomPlayer(incoming(), roomId, playerUid) &&
+                         (
+                           // Self update (movement, cosmetics in lobby, tasks, emergency count, vote, connection)
+                           (
+                             request.auth.uid == playerUid &&
+                             incoming().alive == existing().alive &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'name', 'colorId', 'hatId', 'skinId', 'petId', 'accessoryId',
+                               'nameplateId', 'posX', 'posY', 'facingRight', 'moving',
+                               'inVent', 'tasksCompletedCount', 'tasksTotalCount',
+                               'emergencyMeetingsUsed', 'votedFor', 'connected', 'lastKillAtMs',
+                               'memberUids', 'updatedAt'
+                             ])
+                           ) ||
+                           // Host resets players for new round / ejects voted player / syncs memberUids
+                           (
+                             isRoomHost(roomId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'posX', 'posY', 'facingRight', 'moving', 'alive', 'inVent',
+                               'tasksCompletedCount', 'tasksTotalCount', 'emergencyMeetingsUsed',
+                               'votedFor', 'lastKillAtMs', 'memberUids', 'updatedAt'
+                             ])
+                           ) ||
+                           // Impostor eliminates victim (strictly enforced via caller secret role)
+                           (
+                             isCallerAlive(roomId) &&
+                             isCallerImpostor(roomId) &&
+                             incoming().alive == false &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['alive', 'inVent', 'moving', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         (request.auth.uid == playerUid || isRoomHost(roomId));
+      }
+
+      // --- 2B. SECRET ROLES (STRICTLY ISOLATED PER PLAYER) ---
+      match /secrets/{targetUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(roomId) &&
+                      isValidId(targetUid) &&
+                      request.auth.uid == targetUid &&
+                      isRoomMember(roomId);
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(targetUid) &&
+                         isRoomHost(roomId) &&
+                         isValidSecretRole(incoming(), roomId, targetUid);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(targetUid) &&
+                         incoming().uid == existing().uid &&
+                         incoming().roomId == existing().roomId &&
+                         isValidSecretRole(incoming(), roomId, targetUid) &&
+                         (
+                           isRoomHost(roomId) ||
+                           (
+                             request.auth.uid == targetUid &&
+                             incoming().role == existing().role &&
+                             incoming().impostorUids == existing().impostorUids &&
+                             incoming().assignedTaskIds == existing().assignedTaskIds &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['completedTaskIds', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(targetUid) &&
+                         (request.auth.uid == targetUid || isRoomHost(roomId));
+      }
+
+      // --- 2C. ELIMINATED BODIES ---
+      match /bodies/{bodyId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(bodyId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(bodyId) &&
+                         isRoomMember(roomId) &&
+                         isCallerAlive(roomId) &&
+                         isCallerImpostor(roomId) &&
+                         isValidBodyReport(incoming(), roomId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(bodyId) &&
+                         isRoomMember(roomId) &&
+                         isValidBodyReport(incoming(), roomId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reported', 'memberUids']);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(bodyId) && isRoomMember(roomId);
+      }
+
+      // --- 2D. ROOM & MEETING CHAT ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(messageId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         isValidChatMessage(incoming(), roomId) &&
+                         isRoomMember(roomId) &&
+                         (incoming().channel != 'MEETING' || isCallerAlive(roomId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(messageId) &&
+                         isRoomMember(roomId) &&
+                         isValidChatMessage(incoming(), roomId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && isRoomHost(roomId);
+      }
+
+      // --- 2E. HOST ARBITER STATE (READABLE ONLY BY CURRENT ROOM HOST) ---
+      match /arbiter/{docId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(docId) && isRoomHost(roomId);
+        allow list: if false;
+
+        allow create, update: if isSignedIn() &&
+                                 isValidId(roomId) &&
+                                 isValidId(docId) &&
+                                 isRoomHost(roomId) &&
+                                 incoming().keys().hasAll(['roomId', 'impostorUids', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['roomId', 'impostorUids', 'updatedAt']) &&
+                                 incoming().roomId == roomId &&
+                                 isStringList(incoming().impostorUids, 3) &&
+                                 incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(docId) && isRoomHost(roomId);
+      }
+    }
+  }
+}

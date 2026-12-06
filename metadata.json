@@ -1,0 +1,6 @@
+{
+  "name": "VoidCrew",
+  "description": "Real-time multiplayer sci-fi social deduction game with Crewmates, Impostors, interactive tasks, sabotages, emergency meetings, and voting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

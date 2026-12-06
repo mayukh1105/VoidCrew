@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Persistent player profile, character cosmetics, XP/level, and match statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "username": { "type": "string", "description": "Display callsign (2-24 chars)." },
+        "level": { "type": "integer", "description": "Player progression level." },
+        "xp": { "type": "integer", "description": "Total experience points earned." },
+        "colorId": { "type": "string", "description": "Selected astronaut suit color ID." },
+        "hatId": { "type": "string", "description": "Selected hat cosmetic ID." },
+        "skinId": { "type": "string", "description": "Selected suit skin ID." },
+        "petId": { "type": "string", "description": "Selected companion pet ID." },
+        "accessoryId": { "type": "string", "description": "Selected visor accessory ID." },
+        "nameplateId": { "type": "string", "description": "Selected nameplate banner ID." },
+        "gamesPlayed": { "type": "integer", "description": "Total matches completed." },
+        "crewmateWins": { "type": "integer", "description": "Total Crewmate victories." },
+        "impostorWins": { "type": "integer", "description": "Total Impostor victories." },
+        "tasksCompleted": { "type": "integer", "description": "Lifetime tasks completed." },
+        "eliminations": { "type": "integer", "description": "Lifetime eliminations as Impostor." },
+        "meetingsCalled": { "type": "integer", "description": "Lifetime emergency meetings or reports." },
+        "votesReceived": { "type": "integer", "description": "Lifetime votes received in meetings." },
+        "playtimeSeconds": { "type": "integer", "description": "Lifetime playtime in seconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId", "username", "level", "xp", "colorId", "hatId", "skinId",
+        "petId", "accessoryId", "nameplateId", "gamesPlayed", "crewmateWins",
+        "impostorWins", "tasksCompleted", "eliminations", "meetingsCalled",
+        "votesReceived", "playtimeSeconds", "createdAt", "updatedAt"
+      ]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Multiplayer match room, host configuration, sabotage state, meeting state, and outcome.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character alphanumeric join code." },
+        "hostId": { "type": "string", "description": "UID of the current room host." },
+        "hostName": { "type": "string", "description": "Display name of the host." },
+        "publicRoom": { "type": "boolean", "description": "True if listed in public matchmaking." },
+        "status": { "type": "string", "enum": ["LOBBY", "ROLE_REVEAL", "PLAYING", "MEETING", "VOTING_RESULTS", "ENDED"] },
+        "memberUids": { "type": "array", "description": "List of UIDs currently in the room (max 15)." },
+        "mapId": { "type": "string", "enum": ["SKELD", "MIRA_HQ", "POLUS", "AIRSHIP", "FUNGLE"] },
+        "impostorCount": { "type": "integer" },
+        "maxPlayers": { "type": "integer" },
+        "playerSpeed": { "type": "number" },
+        "crewmateVision": { "type": "number" },
+        "impostorVision": { "type": "number" },
+        "killCooldownSeconds": { "type": "integer" },
+        "emergencyMeetingsLimit": { "type": "integer" },
+        "discussionSeconds": { "type": "integer" },
+        "votingSeconds": { "type": "integer" },
+        "tasksPerPlayer": { "type": "integer" },
+        "anonymousVoting": { "type": "boolean" },
+        "confirmEjects": { "type": "boolean" },
+        "visualTasks": { "type": "boolean" },
+        "totalTasksRequired": { "type": "integer" },
+        "totalTasksCompleted": { "type": "integer" },
+        "activeSabotage": { "type": "string", "enum": ["NONE", "LIGHTS", "REACTOR", "OXYGEN", "COMMS"] },
+        "sabotageDeadlineMs": { "type": "integer" },
+        "sabotageRepairStage": { "type": "integer" },
+        "closedDoors": { "type": "array" },
+        "meetingCallerId": { "type": "string" },
+        "meetingReason": { "type": "string" },
+        "meetingBodyColor": { "type": "string" },
+        "meetingDeadlineMs": { "type": "integer" },
+        "meetingStage": { "type": "string", "enum": ["NONE", "DISCUSSION", "VOTING", "RESULTS"] },
+        "ejectionMessage": { "type": "string" },
+        "winnerTeam": { "type": "string", "enum": ["NONE", "CREWMATES", "IMPOSTORS"] },
+        "winReason": { "type": "string" },
+        "revealedImpostorNames": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "hostId", "hostName", "publicRoom", "status", "memberUids",
+        "mapId", "impostorCount", "maxPlayers", "playerSpeed", "crewmateVision",
+        "impostorVision", "killCooldownSeconds", "emergencyMeetingsLimit",
+        "discussionSeconds", "votingSeconds", "tasksPerPlayer", "anonymousVoting",
+        "confirmEjects", "visualTasks", "totalTasksRequired", "totalTasksCompleted",
+        "activeSabotage", "sabotageDeadlineMs", "sabotageRepairStage", "closedDoors",
+        "meetingCallerId", "meetingReason", "meetingBodyColor", "meetingDeadlineMs",
+        "meetingStage", "ejectionMessage", "winnerTeam", "winReason",
+        "revealedImpostorNames", "createdAt", "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Publicly visible astronaut state in a room (never contains secret role).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "roomId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorId": { "type": "string" },
+        "hatId": { "type": "string" },
+        "skinId": { "type": "string" },
+        "petId": { "type": "string" },
+        "accessoryId": { "type": "string" },
+        "nameplateId": { "type": "string" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "facingRight": { "type": "boolean" },
+        "moving": { "type": "boolean" },
+        "alive": { "type": "boolean" },
+        "inVent": { "type": "boolean" },
+        "tasksCompletedCount": { "type": "integer" },
+        "tasksTotalCount": { "type": "integer" },
+        "emergencyMeetingsUsed": { "type": "integer" },
+        "votedFor": { "type": "string" },
+        "connected": { "type": "boolean" },
+        "lastKillAtMs": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "roomId", "name", "colorId", "hatId", "skinId", "petId",
+        "accessoryId", "nameplateId", "posX", "posY", "facingRight", "moving",
+        "alive", "inVent", "tasksCompletedCount", "tasksTotalCount",
+        "emergencyMeetingsUsed", "votedFor", "connected", "lastKillAtMs",
+        "memberUids", "updatedAt"
+      ]
+    },
+    "SecretRole": {
+      "title": "SecretRole",
+      "description": "Strictly isolated per-player secret role and task assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "roomId": { "type": "string" },
+        "role": { "type": "string", "enum": ["CREWMATE", "IMPOSTOR"] },
+        "impostorUids": { "type": "array" },
+        "assignedTaskIds": { "type": "array" },
+        "completedTaskIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roomId", "role", "impostorUids", "assignedTaskIds", "completedTaskIds", "updatedAt"]
+    },
+    "BodyReport": {
+      "title": "BodyReport",
+      "description": "Eliminated astronaut body on the map available to be reported.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "victimUid": { "type": "string" },
+        "victimName": { "type": "string" },
+        "colorId": { "type": "string" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "reported": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "victimUid", "victimName", "colorId", "posX", "posY", "reported", "memberUids", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Lobby, meeting, quick-chat, or ghost-only chat message.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderColorId": { "type": "string" },
+        "text": { "type": "string" },
+        "channel": { "type": "string", "enum": ["LOBBY", "MEETING", "GHOST"] },
+        "quickChat": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "senderName", "senderColorId", "text", "channel", "quickChat", "memberUids", "createdAt"]
+    },
+    "ArbiterState": {
+      "title": "ArbiterState",
+      "description": "Host-only match arbiter record storing impostor UIDs for win condition evaluation.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "impostorUids": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "impostorUids", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile, cosmetic loadout, and lifetime stats."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Public/private multiplayer match room state."
+    },
+    "/rooms/{roomId}/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Public real-time player state inside a match room."
+    },
+    "/rooms/{roomId}/secrets/{targetUid}": {
+      "schema": { "$ref": "#/entities/SecretRole" },
+      "description": "Per-player secret role and tasks readable only by that player."
+    },
+    "/rooms/{roomId}/bodies/{bodyId}": {
+      "schema": { "$ref": "#/entities/BodyReport" },
+      "description": "Eliminated player bodies placed on the map."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time chat messages scoped to room members."
+    },
+    "/rooms/{roomId}/arbiter/{docId}": {
+      "schema": { "$ref": "#/entities/ArbiterState" },
+      "description": "Host-only arbiter state for evaluating victory and confirm ejects."
+    }
+  }
+}
